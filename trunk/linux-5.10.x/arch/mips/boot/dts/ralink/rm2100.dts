@@ -1,0 +1,157 @@
+// SPDX-License-Identifier: GPL-2.0
+/dts-v1/;
+
+#include "mt7621.dtsi"
+#include <dt-bindings/input/input.h>
+
+/delete-node/ &ethernet;
+
+/ {
+	compatible = "xiaomi,redmi-router-ac2100", "mediatek,mt7621-soc";
+	model = "Redmi RM2100";
+
+	chosen {
+		bootargs = "console=ttyS0,115200 rootfstype=squashfs watchdog.open_timeout=300";
+	};
+
+	ethsys: ethsys@1e000000 {
+		compatible = "mediatek,mt7621-ethsys", "syscon";
+		reg = <0x1e000000 0x8000>;
+	};
+
+	raeth: raeth@1e100000 {
+		compatible = "mediatek,mt7621-eth";
+		reg = <0x1e100000 0xe000>;
+
+		interrupt-parent = <&gic>;
+		interrupts = <GIC_SHARED 3 IRQ_TYPE_LEVEL_HIGH
+				GIC_SHARED 23 IRQ_TYPE_LEVEL_HIGH>;
+
+		mediatek,ethsys = <&ethsys>;
+
+		mac-address = [00 00 00 00 00 00];
+		gmac1-support = "rgmii-1";
+		rgmii-mode-1 = "force-1000";
+		gmac2-support = "rgmii-2";
+		rgmii-mode-2 = "force-1000";
+		gmac2-phy-address = <0>;
+		gmac1_txq_num = <1>;
+		gmac1_txq_txd_num = <1024>;
+		gmac2_txq_num = <1>;
+		gmac2_txq_txd_num = <1024>;
+		num_rx_desc = <1024>;
+
+		status = "okay";
+	};
+
+	leds {
+		compatible = "gpio-leds";
+
+		sys_yellow {
+			label = "power_2";
+			gpios = <&gpio 6 GPIO_ACTIVE_LOW>;
+		};
+
+		sys_blue {
+			label = "power";
+			gpios = <&gpio 8 GPIO_ACTIVE_LOW>;
+		};
+
+		net_yellow {
+			label = "wan_2";
+			gpios = <&gpio 10 GPIO_ACTIVE_LOW>;
+		};
+
+		net_blue {
+			label = "wan";
+			gpios = <&gpio 12 GPIO_ACTIVE_LOW>;
+		};
+	};
+
+	gpio-keys-polled {
+		compatible = "gpio-keys-polled";
+		#address-cells = <1>;
+		#size-cells = <0>;
+		poll-interval = <20>;
+
+		reset {
+			label = "reset";
+			gpios = <&gpio 18 GPIO_ACTIVE_LOW>;
+			linux,code = <KEY_RESTART>;
+		};
+	};
+};
+
+&nand {
+	status = "okay";
+
+	pinctrl-names = "default";
+	pinctrl-0 = <&nand_pins>;
+
+	partitions {
+		compatible = "fixed-partitions";
+		#address-cells = <1>;
+		#size-cells = <1>;
+
+		partition@0 {
+			label = "Bootloader";
+			reg = <0x00000 0x80000>; /* 512k */
+		};
+
+		partition@80000 {
+			label = "CFG_Bdata";
+			reg = <0x80000 0x80000>; /* 512k */
+		};
+
+		partition@100000 {
+			label = "Factory";
+			reg = <0x100000 0x80000>; /* 512k */
+		};
+
+		partition@180000 {
+			label = "Crash";
+			reg = <0x180000 0x80000>; /* 512k */
+		};
+
+		partition@200000 {
+			label = "kernel_stock";
+			reg = <0x200000 0x400000>;
+		};
+
+		partition@600000 {
+			label = "firmware";
+			reg = <0x600000 0x1400000>;
+		};
+
+		partition@1a00000 {
+			label = "Config";
+			reg = <0x1a00000 0x80000>; /* 512K */
+		};
+
+		partition@1a80000 {
+			label = "Storage";
+			reg = <0x1a80000 0x400000>; /* 4096K */
+		};
+
+		partition@1e80000 {
+			label = "RWFS";
+			reg = <0x1e80000 0x6100000>;
+		};
+
+		partition@all {
+			label = "ALL";
+			reg = <0x0 0x7f80000>;
+		};
+	};
+};
+
+&pcie {
+	status = "okay";
+};
+
+&state_default {
+	gpio {
+		groups = "i2c", "uart2", "uart3", "jtag", "wdt";
+		function = "gpio";
+	};
+};

@@ -1,0 +1,166 @@
+# SPDX-License-Identifier: GPL-2.0
+if RALINK
+
+config CEVT_SYSTICK_QUIRK
+	bool
+	default n
+
+config CLKEVT_RT3352
+	bool
+	depends on SOC_RT305X || SOC_MT7620
+	default y
+	select TIMER_OF
+	select CLKSRC_MMIO
+	select CEVT_SYSTICK_QUIRK
+
+config RALINK_ILL_ACC
+	bool "illegal access irq"
+	depends on SOC_RT305X
+	default n
+
+config IRQ_INTC
+	bool
+	default y
+	depends on !SOC_MT7621
+
+choice
+	prompt "Ralink SoC selection"
+	default SOC_RT305X
+	help
+	  Select Ralink MIPS SoC type.
+
+	config SOC_RT288X
+		bool "RT288x"
+		select MIPS_AUTO_PFN_OFFSET
+		select MIPS_L1_CACHE_SHIFT_4
+		select HAVE_LEGACY_CLK
+		select HAVE_PCI
+
+	config SOC_RT305X
+		bool "RT305x"
+		select HAVE_LEGACY_CLK
+
+	config SOC_RT3883
+		bool "RT3883"
+		select HAVE_LEGACY_CLK
+		select HAVE_PCI
+
+	config SOC_MT7620
+		bool "MT7620/8"
+		select CPU_MIPSR2_IRQ_VI
+		select HAVE_LEGACY_CLK
+		select HAVE_PCI
+
+	config SOC_MT7621
+		bool "MT7621"
+		select MIPS_CPU_SCACHE
+		select SYS_SUPPORTS_MULTITHREADING
+		select SYS_SUPPORTS_SMP
+		select SYS_SUPPORTS_MIPS_CPS
+		select SYS_SUPPORTS_HIGHMEM
+		select MIPS_GIC
+		select COMMON_CLK
+		select CLKSRC_MIPS_GIC
+		select HAVE_PCI if PCI_MT7621
+		select SOC_BUS
+endchoice
+
+choice
+	prompt "Devicetree selection"
+	default DTB_RT_NONE
+	help
+	  Select the devicetree.
+
+	config DTB_RT_NONE
+		bool "None"
+
+	config DTB_RT2880_EVAL
+		bool "RT2880 eval kit"
+		depends on SOC_RT288X
+		select BUILTIN_DTB
+
+	config DTB_RT305X_EVAL
+		bool "RT305x eval kit"
+		depends on SOC_RT305X
+		select BUILTIN_DTB
+
+	config DTB_RT3883_EVAL
+		bool "RT3883 eval kit"
+		depends on SOC_RT3883
+		select BUILTIN_DTB
+
+	config DTB_MT7620A_EVAL
+		bool "MT7620A eval kit"
+		depends on SOC_MT7620
+		select BUILTIN_DTB
+
+	config DTB_OMEGA2P
+		bool "Onion Omega2+"
+		depends on SOC_MT7620
+		select BUILTIN_DTB
+
+	config DTB_VOCORE2
+		bool "VoCore2"
+		depends on SOC_MT7620
+		select BUILTIN_DTB
+
+endchoice
+
+endif
+
+# padavan-tw：原廠驅動用 4.4 原廠 SDK 的平台符號（RALINK_MT7621），這裡對到 5.10 的 SOC_MT7621
+config RALINK_MT7621
+	def_bool SOC_MT7621
+
+# Newifi3 內建 dts（4.4 是 RALINK_BUILTIN_DTB_NAME="newifi3"）
+config DTB_TW_NEWIFI3
+	bool "Built-in Newifi3 devicetree (padavan-tw)"
+	depends on SOC_MT7621
+	select BUILTIN_DTB
+
+# sched_clock 改用 CP0 count（同 4.4），不用要經 MMIO 讀的 GIC 計數器。見 tools/kernel-510/mt7621-sched-clock.py。
+# 預設關；CR660x、Newifi3 都在機型 fragment 打開（2026-12-17；firmware-510.yml 的 R4K 也一律寫 y）
+config MT7621_R4K_SCHED_CLOCK
+	bool "MT7621 sched_clock from CP0 count like 4.4 (padavan-tw)"
+	depends on SOC_MT7621 && CSRC_R4K && SYNC_R4K && !CPU_FREQ
+	default n
+
+# CR660x 內建 dts（4.4 是 RALINK_BUILTIN_DTB_NAME="cr660x"）
+config DTB_TW_CR660X
+	bool "Built-in Xiaomi CR660x devicetree (padavan-tw)"
+	depends on SOC_MT7621
+	select BUILTIN_DTB
+
+# 自動超頻（make <機型> OC=1000；2026-12-18 起 5.10 只出這一版）：trunk/configure 會在 CONFIG_RALINK_MT7621=y 後面加這兩行。
+# mt7621-oc.py 把 arch/mips/ralink/tw-oc.c 接進 ralink_clk_init：依晶振計算 PLL、讀寫保留記憶體頁（dts 的 tw_oc_addr=）、
+# 套用高頻前先開硬體看門狗、/proc/tw_oc，校準中鎖住 Flash 寫入。設計見 docs/AUTO-OC.md。
+config MT7621_OC
+	bool "MT7621 CPU auto overclock, tw-oc (padavan-tw)"
+	depends on SOC_MT7621
+
+# 基準頻率（也是下限）：MHz（"1000"），也相容 4.4 的 PLL 值寫法（"0x312" 視為 1000 MHz；根 Makefile 的 OC=1000 寫的是這個）。
+# 冷開機一律用這個頻率；校準到更高的機器由 rc 熱重開一次套用（保留頁）。低於 1000 一律當成 1000
+config MT7621_CPU_FREQ
+	string "MT7621 base CPU frequency in MHz (padavan-tw)"
+	depends on MT7621_OC
+	default "1000"
+
+# ER35（MT7621 L2 快取勘誤）：開機最早期把 L2 全面改成 write-through，同 4.4 head.S 的做法（不含 4.4 的低端 16 MB DMA 區）。
+# 見 tools/kernel-510/mt7621-er35.py。關掉時開機訊息仍會印出 L2 的 CCA override 狀態。
+# 預設關：12/7 D3 實測開的版本會當機（驅動的 DMA 描述子也被 L2 快取，Wi-Fi 指令逾時、閒著也當），
+# 關的版本 ER35 資料測試全對。CI 會明確指定開或關，這裡的預設只影響自己在電腦上編的人。
+config MT7621_L2_WT
+	bool "MT7621 L2 write-through for ER35 (padavan-tw)"
+	depends on SOC_MT7621
+	default n
+
+config DTB_TW_K2P
+	bool "Built-in Phicomm K2P A1 devicetree (5.10)"
+	depends on SOC_MT7621
+	select BUILTIN_DTB
+
+
+config DTB_RM2100
+	bool "Redmi AC2100 (RM2100)"
+	depends on SOC_MT7621
+	select BUILTIN_DTB
