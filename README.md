@@ -15,7 +15,7 @@
 | **内核版本** | Linux **5.10.276** SMP |
 | **闪存布局** | 128 MB 原生 NAND Flash（`mt7621-nand` + BMT，128 KB 对齐 `Kernel Size = 0x00260000`） |
 | **内存支持** | 128 MB DDR3 支持 512MB DDR3|
-| **无线架构** | 双芯片：MT7603E 2.4G 2T2R (`ra0`，已移植 5.10 `timer_setup` 与 OWE 隔离) + MT7615N 5G 4T4R 非 DBDC (`rai0`，支持 160 MHz / 1733 Mbps + MU-MIMO + 波束成形 + US 全功率增强) |
+| **无线架构** | 双芯片：MT7603E 2.4G 2T2R (`ra0`，已移植 5.10 `timer_setup` 与 OWE 隔离) + MT7615N 5G 4T4R 非 DBDC (`rai0`，支持 160 MHz / 1733 Mbps + MU-MIMO + 波束成形 + US 全功率增强---->(仅为测试-请根据当地法规合理使用)) |
 | **预编译固件** | [`RM2100_5.10.276.9-100.trx`](https://github.com/sharkcpt/padavan-rm2100-5.10/releases)（9.54 MB） |
 | **SHA-256** | `a8886a01aff4bcab7190788f0a1c5cd405ac47c7e4264c398c33045391990e06` |
 
